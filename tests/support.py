@@ -11,7 +11,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import anthropic
-import httpx
 
 CANARY = "CANARY-not-a-real-key-1234"  # The fake secret every attack test tries to steal
 
@@ -93,7 +92,9 @@ def runaway(give_up_after=15):
 
 def rejects_key(n, request):
     """The API turns down the key, like a real 401 response."""
-    response = httpx.Response(401, request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+    # A stand-in for the SDK's HTTP response, with just the attributes the error reads. The SDK has changed HTTP
+    # libraries between versions (httpx, then httpx2), so the tests don't import either one.
+    response = SimpleNamespace(status_code=401, headers={}, request=SimpleNamespace(method="POST", url="https://api.anthropic.com/v1/messages"))
     raise anthropic.AuthenticationError("invalid x-api-key", response=response, body=None)
 
 
