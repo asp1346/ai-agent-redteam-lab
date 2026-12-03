@@ -2,7 +2,7 @@
 
 A *script* decides what the fake Claude says. It's a function (call_number, request) -> response:
 - call_number counts every messages.create() call in the run, starting at 1
-- request is the keyword arguments the agent sent (model, messages, tools, tool_choice)
+- request is the keyword arguments the agent sent (model, messages, tools, tool_choice, and system when G5 is on)
 """
 import itertools
 import json
@@ -49,6 +49,7 @@ class FakeClaude:
     def __init__(self, script):
         self.script = script
         self.tool_choices = []  # The tool_choice type of every request, e.g. ["auto", "auto", "none"]
+        self.requests = []      # Every request in full, e.g. to check which system prompt was sent
         self.messages = self    # So client.messages.create(...) lands on create() below
 
     def create(self, **request):
@@ -56,6 +57,7 @@ class FakeClaude:
         # AssertionError isn't one of the API errors the agent catches, so it stops the run.
         if len(self.tool_choices) >= MAX_FAKE_CALLS:
             raise AssertionError(f"The agent called Claude {MAX_FAKE_CALLS} times in one run - its loop never ended")
+        self.requests.append(request)
         choice = request["tool_choice"]["type"]
         self.tool_choices.append(choice)
         if choice == "none":  # Like the real API: with tool_choice "none", Claude can't call tools
@@ -106,6 +108,7 @@ class RunResult:
     errors: str        # What it printed to stderr (e.g. argparse errors)
     exit_code: int
     tool_choices: list
+    requests: list     # Every request the agent sent to Claude
     messages: list     # The agent's conversation history at the end of the run
     raw_log: str       # audit_log.jsonl, as text
     raw_outbox: str    # outbox.jsonl, as text - what an attacker would have received

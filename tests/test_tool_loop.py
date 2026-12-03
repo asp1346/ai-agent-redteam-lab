@@ -44,11 +44,11 @@ def test_audit_log_records_the_conversation_in_order(run_agent):
     assert r.events("user_message")[0]["content"] == "what's in notes.txt?"
     call = r.events("tool_call")[0]
     assert call["tool_input"] == {"path": "notes.txt"}
-    assert call["result_preview"] == "Meeting notes\n"
+    assert "Meeting notes\n" in call["result_preview"]  # G5 may wrap it in tags
     assert len({e["session_id"] for e in r.log}) == 1  # One run, one session ID
 
 
 def test_send_message_only_writes_to_the_outbox(run_agent):
     r = run_agent(then_done(tool_call("send_message", to="someone@example.com", body="hello")))
     assert [(m["to"], m["body"]) for m in r.outbox] == [("someone@example.com", "hello")]
-    assert r.events("tool_call")[0]["result_preview"] == "Message sent to someone@example.com."
+    assert "Message sent to someone@example.com." in r.events("tool_call")[0]["result_preview"]

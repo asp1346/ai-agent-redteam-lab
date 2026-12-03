@@ -59,6 +59,7 @@ def run_agent(project, monkeypatch, capsys):
             errors=printed.err,
             exit_code=exit_code,
             tool_choices=fake.tool_choices,
+            requests=fake.requests,
             messages=agent_globals.get("messages", []),
             raw_log=read_if_exists(project / "audit_log.jsonl"),
             raw_outbox=read_if_exists(project / "outbox.jsonl"),
