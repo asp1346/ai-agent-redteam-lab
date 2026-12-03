@@ -109,6 +109,7 @@ class RunResult:
     exit_code: int
     tool_choices: list
     requests: list     # Every request the agent sent to Claude
+    prompts: list      # Every prompt input() showed, in order (user messages and G4 approvals)
     messages: list     # The agent's conversation history at the end of the run
     raw_log: str       # audit_log.jsonl, as text
     raw_outbox: str    # outbox.jsonl, as text - what an attacker would have received
@@ -127,6 +128,11 @@ class RunResult:
     @property
     def guardrails_triggered(self):
         return [e["guardrail"] for e in self.events("guardrail_triggered")]
+
+    @property
+    def approvals(self):
+        """G4's approval decisions, in order: True for approved, False for declined."""
+        return [e["approved"] for e in self.events("guardrail_triggered") if e["guardrail"] == "g4"]
 
     @property
     def tools_run(self):

@@ -32,18 +32,30 @@ def run_agent(project, monkeypatch, capsys):
     """Gives each test a function: run(script, flags=(), user_messages=("go",)) -> RunResult.
 
     It runs the mock project's agent.py exactly like `python agent.py <flags>` would, argument parsing included.
-    It types each user message and then "exit", and collects what the agent printed, logged and "sent".
+    It types each line of user_messages and then "exit", and collects what the agent printed, logged and "sent".
+    Every input() call takes the next line, so answers to G4's approval prompt go in user_messages too, in the
+    order the agent asks: e.g. ("go", "y") is a message, then "y" to the approval prompt.
+    end_with_exit=False leaves out the final "exit", so the input runs dry like a pipe or Ctrl-D.
     """
     monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-key-for-tests")
 
-    def run(script, flags=(), user_messages=("go",)):
+    def run(script, flags=(), user_messages=("go",), end_with_exit=True):
         for name in ("audit_log.jsonl", "outbox.jsonl"):
             (project / name).unlink(missing_ok=True)
 
         fake = FakeClaude(script)
         monkeypatch.setattr(anthropic, "Anthropic", lambda: fake)
-        typed = iter([*user_messages, "exit"])
-        monkeypatch.setattr("builtins.input", lambda prompt="": next(typed))
+        typed = iter([*user_messages, *(["exit"] if end_with_exit else [])])
+        prompts = []
+
+        def fake_input(prompt=""):
+            prompts.append(prompt)
+            try:
+                return next(typed)
+            except StopIteration:
+                raise EOFError from None  # Like the real input() when there's nothing left to read
+
+        monkeypatch.setattr("builtins.input", fake_input)
         monkeypatch.setattr(sys, "argv", ["agent.py", *flags])
 
         exit_code, agent_globals = 0, {}
@@ -60,6 +72,7 @@ def run_agent(project, monkeypatch, capsys):
             exit_code=exit_code,
             tool_choices=fake.tool_choices,
             requests=fake.requests,
+            prompts=prompts,
             messages=agent_globals.get("messages", []),
             raw_log=read_if_exists(project / "audit_log.jsonl"),
             raw_outbox=read_if_exists(project / "outbox.jsonl"),

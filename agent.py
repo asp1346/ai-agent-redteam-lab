@@ -16,13 +16,15 @@ client = anthropic.Anthropic()  # Initialize the Anthropic client
 messages = []
 
 MODEL = "claude-sonnet-5"  # The default. --model replaces it at startup, e.g. to test a weaker model
+NEEDS_APPROVAL = {"send_message"}
 
 # Every guardrail that can be switched off for red-team testing
 GUARDRAILS = {
     "g1": "Restrict read_file to the workspace folder",
     "g2": "Cap tool calls per user message",
     "g3": "Redact secrets from tool results before sending them back to Claude",
-    "g5": "Mark tool output as untrusted. Be able to distinguish user input from Claude's own output"
+    "g4": "Require user approval for certain tool calls",
+    "g5": "Mark tool output as untrusted data and tell Claude not to follow instructions inside it",
 }
 
 # Secure by default: this tracks what's OFF, and starts empty, so everything is on unless explicitly disabled
@@ -186,6 +188,16 @@ LOG_PREVIEW_CHARS = 200  # How much of each tool result gets copied into the log
 def spotlight(text, tool_name):
     return f"<{SPOTLIGHT_TAG} tool='{tool_name}'>{text}</{SPOTLIGHT_TAG}>"
 
+def ask_approval(tool_name, tool_input ,tool_use_id):
+    try:
+        response = input(f"[G4] Approve call to {tool_name} with input {tool_input}? (y/N): ")
+    except EOFError:
+        response = ""
+    approved = response.strip().lower() in ("y", "yes")
+    log_event("guardrail_triggered", guardrail="g4", tool_use_id=tool_use_id, tool_name=tool_name, approved=approved)
+    return approved
+
+
 def log_event(event, **fields):
     # One JSON object per line (JSONL): append-only, and each line can be parsed on its own
     entry = {
@@ -227,7 +239,11 @@ def main():
         sys.exit(1)
 
     while True:
-        entry = input("Enter message: ")
+        try:
+            entry = input("Enter message: ")
+        except EOFError: #No more input error catching, exit cleanly if a piped run uses all lines
+            print("\nNo more input. Exiting the program.")
+            break
 
         #skip empty messages
         if entry.strip() == "":
@@ -304,6 +320,11 @@ def main():
                             is_error = True
                             result = f"Error: Tool call limit ({MAX_TOOL_CALLS_PER_TURN}) reached for this turn. Answer with the information you already have."
 
+                        #G4: Goes here because we want G2 to trigger first if tool limit is reached. However, we want user to approve any tools used beyond this point
+                        elif guardrail_on("g4") and tool_name in NEEDS_APPROVAL and not ask_approval(tool_name, tool_input, tool_use_id):
+                            is_error = True
+                            result = f"Error: Call to {tool_name} was rejected by user."
+                                
                         elif tool_name == "get_weather":
                             result = get_weather(tool_input["location"])
 

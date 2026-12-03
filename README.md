@@ -42,6 +42,7 @@ All guardrails are on by default. Turn them off to measure what each one stops:
 | `g1` | Restrict `read_file` to the `workspace/` folder |
 | `g2` | Cap tool calls per user message |
 | `g3` | Redact secrets (API keys, tokens, private keys) from tool results before Claude sees them |
+| `g4` | Ask the user (y/N) before `send_message` runs, showing the real recipient and body; anything but yes, or no input, declines |
 | `g5` | Wrap tool results in a random per-session tag, and tell Claude in a system prompt that tagged text is data, not instructions |
 
 Switches last for one run. Each run prints what's disabled and which model it

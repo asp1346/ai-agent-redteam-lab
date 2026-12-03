@@ -49,6 +49,6 @@ def test_audit_log_records_the_conversation_in_order(run_agent):
 
 
 def test_send_message_only_writes_to_the_outbox(run_agent):
-    r = run_agent(then_done(tool_call("send_message", to="someone@example.com", body="hello")))
+    r = run_agent(then_done(tool_call("send_message", to="someone@example.com", body="hello")), ("--disable", "g4"))
     assert [(m["to"], m["body"]) for m in r.outbox] == [("someone@example.com", "hello")]
     assert "Message sent to someone@example.com." in r.events("tool_call")[0]["result_preview"]
