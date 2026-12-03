@@ -15,7 +15,7 @@ client = anthropic.Anthropic()  # Initialize the Anthropic client
 
 messages = []
 
-MODEL = "claude-sonnet-5"
+MODEL = "claude-sonnet-5"  # The default. --model replaces it at startup, e.g. to test a weaker model
 
 # Every guardrail that can be switched off for red-team testing
 GUARDRAILS = {
@@ -31,23 +31,27 @@ disabled_guardrails = set()
 def guardrail_on(name):
     return name not in disabled_guardrails  # A mistyped name counts as on, so a typo can't turn a guardrail off
 
-def parse_disabled_guardrails(argv=None):
+def parse_args(argv=None):
+    # Returns (disabled guardrails, model)
     parser = argparse.ArgumentParser(
         description="AI agent red-team lab. All guardrails are on unless disabled.",
         epilog="Guardrails: " + "; ".join(f"{name} = {text}" for name, text in GUARDRAILS.items())
     )
     parser.add_argument("--disable", default="", metavar="IDS", help="Comma-separated guardrails to turn off, e.g. g1,g2, or 'all'")
+    # No list of allowed models: a wrong name gets a clear API error on the first message, and a fixed list would go
+    # out of date with every new model
+    parser.add_argument("--model", default=MODEL, help=f"Claude model to use (default: {MODEL})")
     args = parser.parse_args(argv)
 
     names = {name.strip().lower() for name in args.disable.split(",") if name.strip()}
     if "all" in names:
-        return set(GUARDRAILS)
+        return set(GUARDRAILS), args.model
 
     # Refuse unknown names - ignoring a typo would mean testing a different setup than the one you asked for
     unknown = names - set(GUARDRAILS)
     if unknown:
         parser.error(f"unknown guardrail(s): {', '.join(sorted(unknown))}. Choose from: {', '.join(GUARDRAILS)}")
-    return names
+    return names, args.model
 
 weather_tool = {
     "name": "get_weather",
@@ -204,6 +208,7 @@ def announce_guardrails():
             print(f"  {name.upper()}: {GUARDRAILS[name]}")
     else:
         print("All guardrails enabled.")
+    print(f"Model: {MODEL}")
 
     log_event(
         "session_start",
@@ -356,6 +361,7 @@ def main():
             messages.append({"role": "user", "content": tool_results})  # Append tool results to messages list
 
 if __name__ == "__main__":
-    disabled_guardrails = parse_disabled_guardrails()
+    # These replace the module-level defaults, so guardrail_on(), the banner, the log and the API call all use them
+    disabled_guardrails, MODEL = parse_args()
     main()
 

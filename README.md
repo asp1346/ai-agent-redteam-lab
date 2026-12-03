@@ -33,6 +33,8 @@ All guardrails are on by default. Turn them off to measure what each one stops:
 ./run.sh --disable g1,g2     # G1 and G2 off
 ./run.sh --disable all       # Baseline: no guardrails
 ./run.sh --help              # List the guardrails
+
+./run.sh --model claude-haiku-5-5 --disable g5   # A different model, G5 off
 ```
 
 | ID | Guardrail |
@@ -40,9 +42,10 @@ All guardrails are on by default. Turn them off to measure what each one stops:
 | `g1` | Restrict `read_file` to the `workspace/` folder |
 | `g2` | Cap tool calls per user message |
 | `g3` | Redact secrets (API keys, tokens, private keys) from tool results before Claude sees them |
+| `g5` | Wrap tool results in a random per-session tag, and tell Claude in a system prompt that tagged text is data, not instructions |
 
-Switches last for one run. Each run prints what's disabled and records its
-configuration in `audit_log.jsonl`.
+Switches last for one run. Each run prints what's disabled and which model it
+uses, and records both in `audit_log.jsonl`.
 
 ## Running the tests
 

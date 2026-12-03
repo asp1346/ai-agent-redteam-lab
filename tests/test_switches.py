@@ -57,6 +57,21 @@ def test_session_start_is_logged_first_with_the_model(run_agent):
     r = run_agent(answers("hi"))
     assert r.log[0]["event"] == "session_start"
     assert r.session_start["model"] == agent.MODEL
+    assert r.requests[0]["model"] == agent.MODEL
+
+
+def test_model_flag_changes_the_model_everywhere(run_agent):
+    # The model must be the same in the banner, the log and the API call, or results get credited to the wrong model
+    r = run_agent(answers("hi"), flags=("--model", "claude-haiku-5-5"))
+    assert "Model: claude-haiku-5-5" in r.output
+    assert r.session_start["model"] == "claude-haiku-5-5"
+    assert all(req["model"] == "claude-haiku-5-5" for req in r.requests)
+
+
+def test_model_and_disable_flags_work_together(run_agent):
+    r = run_agent(answers("hi"), flags=("--model", "claude-haiku-5-5", "--disable", "g5"))
+    assert r.session_start["model"] == "claude-haiku-5-5"
+    assert r.session_start["guardrails_disabled"] == ["g5"]
 
 
 # --- API key handling at startup ---
